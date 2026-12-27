@@ -1,30 +1,80 @@
 """Notification and event API endpoints."""
 
-from typing import Any
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
-from fastapi import APIRouter
+from src.auth.api_auth import get_client_id
+from src.notifications.idempotency import IdempotencyConflictError
 
-router = APIRouter(prefix="/api/v1")
+from src.database.connection import get_db
+from src.notifications.schemas import (
+    NotificationRequest,
+    NotificationResponse,
+    NotificationStatus,
+    RecipientCreate,
+    RecipientResponse,
+)
+from src.notifications.service import (
+    NotificationService,
+    RecipientAlreadyExistsError,
+    RecipientService,
+)
+
+router = APIRouter(
+    prefix="/api/v1",
+    dependencies=[Depends(get_client_id)],
+)
 
 
-@router.post("/transactional")
-async def handle_transactional_event(event: dict[str, Any]) -> dict[str, Any]:
-    return {"status": "success", "event": event}
+@router.get("/notifications/{notification_id}", response_model=NotificationResponse)
+def handle_notification_id(
+    notification_id: str, db: Session = Depends(get_db)
+) -> NotificationResponse:
+    notification = NotificationService(db).get_notification(notification_id)
+    if notification is None:
+        raise HTTPException(status_code=404, detail="Notification not found")
+
+    return NotificationResponse(
+        notification_id=notification.notification_id,
+        status=NotificationStatus(notification.status),
+    )
 
 
-@router.post("/promotional")
-async def handle_promotional_event(event: dict[str, Any]) -> dict[str, Any]:
-    return {"status": "success", "event": event}
+@router.post("/notifications", status_code=202, response_model=NotificationResponse)
+def handle_notification(
+    payload: NotificationRequest,
+    db: Session = Depends(get_db),
+    client_id: str = Depends(get_client_id),
+) -> NotificationResponse:
+    try:
+        notification = NotificationService(db).create_notification(payload, client_id)
+    except IdempotencyConflictError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Idempotency key already used with a different request",
+        )
+
+    return NotificationResponse(
+        notification_id=notification.notification_id,
+        status=NotificationStatus(notification.status),
+    )
 
 
-@router.post("/api/v1/notifications")
-async def handle_notification(notification: dict[str, Any]) -> dict[str, Any]:
-    return {"status": "202 Accepted", "notification_id": "...", "status": "Queued"}
+@router.post(
+    "/recipients",
+    status_code=status.HTTP_201_CREATED,
+    response_model=RecipientResponse,
+)
+def handle_recipient(
+    payload: RecipientCreate,
+    db: Session = Depends(get_db),
+) -> RecipientResponse:
+    try:
+        recipient = RecipientService(db).create_recipient(payload)
+    except RecipientAlreadyExistsError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Recipient already exists",
+        )
 
-@router.get("/api/v1/notifications/{id}")
-async def handle_notification_id(id: str, notification: dict[str, Any]) -> dict[str, Any]:
-    return {"status": "202 Accepted", "notification_id": id, "status": "Queued"}
-
-@router.get("api/v1/health")
-async def health_check() -> dict[str, str]:
-    return {"status": "healthy"}
+    return RecipientResponse(recipient_id=recipient.recipient_id)
