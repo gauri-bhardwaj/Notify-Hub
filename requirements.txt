@@ -6,3 +6,7 @@ alembic
 psycopg[binary]
 pytest
 python-dotenv
+jinja2
+aiosmtpd
+httpx
+celery

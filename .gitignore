@@ -6,3 +6,5 @@ __pycache__/
 .DS_Store
 *.db
 sarvam_first_call.py
+control/
+.celery_results/

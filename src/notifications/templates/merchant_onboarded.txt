@@ -1,0 +1,6 @@
+Hi {{ merchant_name }},
+
+Your merchant account has been approved. You can now start accepting payments.
+
+Thanks,
+NotifyHub

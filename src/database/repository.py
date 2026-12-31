@@ -1,5 +1,3 @@
-"""Database repository operations."""
-
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -31,6 +29,12 @@ class NotificationRepository:
     def rollback(self) -> None:
         self.db.rollback()
 
+    def update_status(self, notification: Notification, status: str) -> Notification:
+        notification.status = status
+        self.db.commit()
+        self.db.refresh(notification)
+        return notification
+
 
 class RecipientRepository:
     def __init__(self, db: Session):
@@ -41,6 +45,9 @@ class RecipientRepository:
         self.db.commit()
         self.db.refresh(recipient)
         return recipient
+
+    def get_by_id(self, recipient_id: str) -> Recipient | None:
+        return self.db.get(Recipient, recipient_id)
 
     def rollback(self) -> None:
         self.db.rollback()

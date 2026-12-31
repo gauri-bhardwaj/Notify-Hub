@@ -1,5 +1,3 @@
-"""Notification and event API endpoints."""
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -19,6 +17,7 @@ from src.notifications.service import (
     RecipientAlreadyExistsError,
     RecipientService,
 )
+from src.workers.delivery_tasks import deliver_notification
 
 router = APIRouter(
     prefix="/api/v1",
@@ -53,6 +52,15 @@ def handle_notification(
             status_code=status.HTTP_409_CONFLICT,
             detail="Idempotency key already used with a different request",
         )
+
+    # Publish to the worker AFTER the DB commit. If this publish fails,
+    # the notification stays QUEUED (dual-write gap) - a future transactional
+    # outbox would close this; for now a queued scan can re-publish.
+    queue = "transactional" if payload.category.value == "transactional" else "promotional"
+    deliver_notification.apply_async(
+        args=[notification.notification_id, notification.channel, notification.category],
+        queue=queue,
+    )
 
     return NotificationResponse(
         notification_id=notification.notification_id,

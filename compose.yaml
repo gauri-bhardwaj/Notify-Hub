@@ -15,16 +15,66 @@ services:
       timeout: 5s
       retries: 10
 
+services:
   api:
     build: .
     environment:
       DATABASE_URL: postgresql+psycopg://notifyhub:notifyhub@postgres:5432/notifyhub
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMS_PROVIDER_URL: http://sms-provider:9000/sms
+      CELERY_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
     ports:
       - "8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
+      - rabbitmq
     command: sh -c "alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port 8000"
+
+  worker-transactional:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://notifyhub:notifyhub@postgres:5432/notifyhub
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMS_PROVIDER_URL: http://sms-provider:9000/sms
+      CELERY_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
+    command: celery -A src.workers.celery_app worker --loglevel=INFO -Q transactional
+    depends_on:
+      - rabbitmq
+      - postgres
+
+  worker-promotional:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://notifyhub:notifyhub@postgres:5432/notifyhub
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMS_PROVIDER_URL: http://sms-provider:9000/sms
+      CELERY_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
+    command: celery -A src.workers.celery_app worker --loglevel=INFO -Q promotional
+    depends_on:
+      - rabbitmq
+      - postgres
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"    # AMQP
+      - "15672:15672"  # Management UI
+
+  sms-provider:
+    build: .
+    command: python -m uvicorn simulators.sms_provider:app --host 0.0.0.0 --port 9000
+    ports:
+      - "9000:9000"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
 
 volumes:
   postgres_data:

@@ -68,6 +68,7 @@ class RecipientService:
     def create_recipient(self, payload: RecipientCreate) -> Recipient:
         recipient = Recipient(
             recipient_id=payload.recipient_id,
+            entity_type=payload.entity_type.value,
             email=payload.email,
             phone=payload.phone,
         )

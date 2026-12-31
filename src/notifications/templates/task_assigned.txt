@@ -1,0 +1,10 @@
+Hi {{ agent_name }},
+
+A new task has been assigned to you.
+Task: {{ task_title }}
+Priority: {{ priority }}
+
+Open your agent console for details.
+
+Thanks,
+NotifyHub

@@ -1,5 +1,3 @@
-"""API key authentication."""
-
 import secrets
 
 from fastapi import Header, HTTPException, status

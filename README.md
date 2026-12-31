@@ -10,20 +10,20 @@ Applications should not have to implement their own notification delivery, retry
 
 ## Planned features
 
-- [ ] Push-based REST API for notification requests
-- [ ] API key authentication and request validation
-- [ ] Recipient registry and notification preferences
-- [ ] Template-based message generation
-- [ ] Asynchronous delivery using RabbitMQ and Celery
-- [ ] Separate transactional and promotional queues
-- [ ] Local email delivery and simulated SMS delivery
-- [ ] Idempotency and retry handling
-- [ ] Dead-letter queue for exhausted delivery attempts
+- [x] Push-based REST API for notification requests
+- [x] API key authentication and request validation
+- [x] Recipient registry and notification preferences
+- [x] Template-based message generation
+- [x] Asynchronous delivery using RabbitMQ and Celery
+- [x] Separate transactional and promotional queues
+- [x] Local email delivery and simulated SMS delivery
+- [x] Idempotency and retry handling
+- [x] Dead-letter queue for exhausted delivery attempts
 - [ ] Signed webhooks for SMS delivery status updates
-- [ ] Unit and integration tests
+- [x] Unit and integration tests
 - [ ] Rate limiting using Valkey (stretch goal)
 - [ ] Load testing using Locust (stretch goal)
-- [ ] Stale status update suppression (stretch goal)
+- [x] Stale status update suppression (stretch goal)
 
 ## Architecture
 
@@ -174,6 +174,23 @@ Expected response: `202 Accepted` after successful persistence and task publicat
 - **Adapter pattern:** Keep provider-specific communication behind a common channel interface.
 - **Separate queues:** Prevent promotional tasks from occupying all transactional worker capacity.
 - **Webhooks:** Receive asynchronous SMS status updates without continuously polling the provider.
+
+## Local development without Docker
+
+For local development the Celery app defaults to a **filesystem broker** (no RabbitMQ install needed) with a SQLite database. Run each piece in a separate terminal from the project root:
+
+```bash
+# 1. API
+.venv/bin/python -m uvicorn src.main:app --port 8000
+
+# 2. Worker (consume both queues; add -Q flags per queue to isolate pools)
+.venv/bin/python -m celery -A src.workers.celery_app worker --loglevel=INFO -Q transactional,promotional
+
+# 3. Mock SMS provider (only for SMS notifications)
+.venv/bin/python -m uvicorn simulators.sms_provider:app --port 9000
+```
+
+Email in local dev requires an SMTP sink on `localhost:1025` (Mailpit, or any debug SMTP server). Switch to RabbitMQ by setting `CELERY_BROKER_URL=amqp://...`.
 
 ## Local setup
 

@@ -1,0 +1,9 @@
+Hi {{ merchant_name }},
+
+We've received a payment of {{ amount }} {{ currency }}.
+Transaction reference: {{ transaction_id }}
+
+If you have any questions, reply to this message.
+
+Thanks,
+NotifyHub
